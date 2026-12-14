@@ -124,7 +124,8 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     }
     // "at 6", unless more follows it ("at 5 Park Street").
     for i in (1..w.low.len()).rev() {
-        let ends = i + 1 == w.low.len() || w.used[i + 1];
+        let ends = i + 1 == w.low.len() || w.used[i + 1]
+            || matches!(w.at(i + 1), "today" | "tonight" | "tomorrow" | "tmrw" | "tmr");
         if ends && !w.used[i] && matches!(w.before(i), "at" | "@") {
             if let Some(c) = clock(w.at(i), true) {
                 w.take(i, 1);
@@ -387,5 +388,12 @@ mod tests {
         assert_eq!(got("check in 2880 min"), is("Check", 2, "14:05"));
         assert_eq!(got("check in 1 day"), is("Check", 1, "9:00"));
         assert_eq!(got("check in 2 weeks at noon"), is("Check", 14, "12:00"));
+    }
+
+    #[test]
+    fn a_day_after_the_hour_is_not_part_of_the_reminder_text() {
+        assert_eq!(got("tea at 5 tomorrow"), is("Tea", 1, "17:00"));
+        assert_eq!(got("film at 9 tonight"), is("Film", 0, "21:00"));
+        assert_eq!(got("meet at 5 Park Street tomorrow"), is("Meet at 5 Park Street", 1, "9:00"));
     }
 }
