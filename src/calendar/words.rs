@@ -2,6 +2,7 @@
 //! since 1970, as the clock on the wall shows them.
 
 use super::dates::{Day, Month};
+use crate::i18n::Lang;
 
 pub const DAY_MIN: i64 = 24 * 60;
 /// A day without a time means this one (9:00), "tonight" this one (20:00).
@@ -207,6 +208,37 @@ fn next_date(month: u8, day: u8, today: Day) -> Option<Day> {
     (0..=8).map(|y| Day { year: today.year + y, month, day }).find(|d| there(d) && *d >= today)
 }
 
+/// Today, tomorrow and Monday to Sunday in the selected language.
+/// Require an adjacent time: "Morgen" and "pazar" can be ordinary nouns too.
+fn local_day(w: &mut Words, lang: Lang, today: Day) -> Option<Day> {
+    let names = match lang {
+        Lang::Tr => ["bugün", "yarın", "pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"],
+        _ => return None,
+    };
+    for (index, name) in names.iter().enumerate() {
+        let count = name.split_whitespace().count();
+        for i in 0..w.low.len() {
+            let end = i + count;
+            if !((i > 0 && w.used[i - 1]) || w.used.get(end) == Some(&true)) {
+                continue;
+            }
+            if !name.split_whitespace().enumerate().all(|(j, part)| {
+                let word = w.at(i + j);
+                word == part || (lang == Lang::Tr && (word.replace('i', "ı") == part || word.replace("i\u{307}", "i") == part))
+            }) {
+                continue;
+            }
+            w.take(i, count);
+            let days = match index {
+                0 | 1 => index as i64,
+                _ => (index as i64 - 2 - i64::from(today.weekday()) - 1).rem_euclid(7) + 1,
+            };
+            return Some(Day::from_number(today.number() + days));
+        }
+    }
+    None
+}
+
 /// A day in the words. `time`: where the time was found; short names of
 /// weekdays count only next to it ("fri 3pm", not "sun cream").
 fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool)> {
@@ -251,6 +283,10 @@ fn capital(s: &str) -> String {
 
 /// What to say, and when. `picked` is the day on show, for text that names none.
 pub fn read(text: &str, picked: Day, now: i64) -> Result<(String, i64), Why> {
+    read_in(text, picked, now, crate::i18n::current())
+}
+
+fn read_in(text: &str, picked: Day, now: i64, lang: Lang) -> Result<(String, i64), Why> {
     let low = text.trim_start().to_lowercase();
     let text = LEADS.iter().find(|l| low.starts_with(**l)).and_then(|l| text.trim_start().get(l.len()..)).unwrap_or(text);
     let mut w = Words::new(text);
@@ -262,7 +298,8 @@ pub fn read(text: &str, picked: Day, now: i64) -> Result<(String, i64), Why> {
             let time = find_clock(&mut w);
             let named = match ahead {
                 Some(Offset::Days(d)) => Some((Day::from_number(today.number() + d), false)),
-                _ => find_day(&mut w, time.map(|t| t.0), today),
+                _ => time.and_then(|_| local_day(&mut w, lang, today)).map(|day| (day, false))
+                    .or_else(|| find_day(&mut w, time.map(|t| t.0), today)),
             };
             when(time.map(|t| t.1), named, picked.max(today), today, now)?
         }
@@ -439,5 +476,15 @@ mod tests {
         assert_eq!(next_date(2, 29, after), Some(Day { year: 2104, month: 2, day: 29 }));
         assert_eq!(next_date(2, 30, after), None);
         assert_eq!(next_date(12, 31, TODAY), Some(Day { day: 31, ..TODAY }));
+    }
+
+    #[test]
+    fn tr_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Tr);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Ders yarın 15:30"), Ok(("Ders".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 SALI Ders"), Ok(("Ders".into(), tomorrow + 960)));
+        assert_eq!(parse("Ders PAZARTESİ 15:30"), Ok(("Ders".into(), tomorrow + 6 * DAY_MIN + 930)));
+        assert_eq!(parse("Ders bugün 10:00"), Err(Why::Past));
     }
 }
