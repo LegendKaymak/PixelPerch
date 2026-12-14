@@ -432,4 +432,12 @@ mod tests {
         assert_eq!(got("review Feb 30 tomorrow 18:00"), is("Review Feb 30", 1, "18:00"));
         assert_eq!(got("review Feb 30 18:00"), is("Review Feb 30", 0, "18:00"));
     }
+
+    #[test]
+    fn february_29_can_be_eight_years_away() {
+        let after = Day { year: 2096, month: 3, day: 1 };
+        assert_eq!(next_date(2, 29, after), Some(Day { year: 2104, month: 2, day: 29 }));
+        assert_eq!(next_date(2, 30, after), None);
+        assert_eq!(next_date(12, 31, TODAY), Some(Day { day: 31, ..TODAY }));
+    }
 }
