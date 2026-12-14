@@ -212,6 +212,7 @@ fn next_date(month: u8, day: u8, today: Day) -> Option<Day> {
 /// Require an adjacent time: "Morgen" and "pazar" can be ordinary nouns too.
 fn local_day(w: &mut Words, lang: Lang, today: Day) -> Option<Day> {
     let names = match lang {
+        Lang::Vi => ["hôm nay", "ngày mai", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy", "chủ nhật"],
         Lang::Ru => ["сегодня", "завтра", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
         Lang::ZhCn => ["今天", "明天", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"],
         Lang::Ko => ["오늘", "내일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"],
@@ -567,5 +568,14 @@ mod tests {
         assert_eq!(parse("Урок завтра 15:30"), Ok(("Урок".into(), tomorrow + 930)));
         assert_eq!(parse("16:00 вторник Урок"), Ok(("Урок".into(), tomorrow + 960)));
         assert_eq!(parse("Урок сегодня 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn vi_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Vi);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Học ngày mai 15:30"), Ok(("Học".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 thứ ba Học"), Ok(("Học".into(), tomorrow + 960)));
+        assert_eq!(parse("Học hôm nay 10:00"), Err(Why::Past));
     }
 }
