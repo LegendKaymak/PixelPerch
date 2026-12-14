@@ -588,4 +588,14 @@ mod tests {
         assert_eq!(parse("16:00 मंगलवार कक्षा"), Ok(("कक्षा".into(), tomorrow + 960)));
         assert_eq!(parse("कक्षा आज 10:00"), Err(Why::Past));
     }
+
+    #[test]
+    fn local_day_words_require_the_right_language_and_a_clock() {
+        assert_eq!(read_in("Pazar listesi", TODAY, now(), Lang::Tr), Err(Why::NoTime));
+        assert_eq!(read_in("Guten Morgen", TODAY, now(), Lang::De), Err(Why::NoTime));
+        assert_eq!(read_in("tea yarın 16:00", TODAY, now(), Lang::En), Ok(("Tea yarın".into(), TODAY.number() * DAY_MIN + 960)));
+        for lang in Lang::ALL {
+            assert_eq!(read_in("tea tomorrow 16:00", TODAY, now(), lang), read("tea tomorrow 16:00", TODAY, now()));
+        }
+    }
 }
