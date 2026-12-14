@@ -124,7 +124,10 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     }
     // "at 6", unless more follows it ("at 5 Park Street").
     for i in (1..w.low.len()).rev() {
-        let ends = i + 1 == w.low.len() || w.used[i + 1]
+        let next = w.at(i + 1);
+        let weekday = WEEKDAYS.contains(&next)
+            || (matches!(next, "on" | "next" | "this") && named(&WEEKDAYS, w.at(i + 2)).is_some());
+        let ends = weekday || i + 1 == w.low.len() || w.used[i + 1]
             || matches!(w.at(i + 1), "today" | "tonight" | "tomorrow" | "tmrw" | "tmr");
         if ends && !w.used[i] && matches!(w.before(i), "at" | "@") {
             if let Some(c) = clock(w.at(i), true) {
@@ -395,5 +398,12 @@ mod tests {
         assert_eq!(got("tea at 5 tomorrow"), is("Tea", 1, "17:00"));
         assert_eq!(got("film at 9 tonight"), is("Film", 0, "21:00"));
         assert_eq!(got("meet at 5 Park Street tomorrow"), is("Meet at 5 Park Street", 1, "9:00"));
+    }
+
+    #[test]
+    fn the_weekday_can_come_after_at_and_an_hour() {
+        assert_eq!(got("lesson at 4 on Friday"), is("Lesson", 4, "16:00"));
+        assert_eq!(got("lesson at 8 Tuesday"), is("Lesson", 1, "8:00"));
+        assert_eq!(got("lesson at 8 next Mon"), is("Lesson", 7, "8:00"));
     }
 }
