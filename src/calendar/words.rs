@@ -212,6 +212,7 @@ fn next_date(month: u8, day: u8, today: Day) -> Option<Day> {
 /// Require an adjacent time: "Morgen" and "pazar" can be ordinary nouns too.
 fn local_day(w: &mut Words, lang: Lang, today: Day) -> Option<Day> {
     let names = match lang {
+        Lang::De => ["heute", "morgen", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"],
         Lang::Tr => ["bugün", "yarın", "pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"],
         _ => return None,
     };
@@ -486,5 +487,14 @@ mod tests {
         assert_eq!(parse("16:00 SALI Ders"), Ok(("Ders".into(), tomorrow + 960)));
         assert_eq!(parse("Ders PAZARTESİ 15:30"), Ok(("Ders".into(), tomorrow + 6 * DAY_MIN + 930)));
         assert_eq!(parse("Ders bugün 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn de_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::De);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Anruf morgen 15:30"), Ok(("Anruf".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 Dienstag Anruf"), Ok(("Anruf".into(), tomorrow + 960)));
+        assert_eq!(parse("Anruf heute 10:00"), Err(Why::Past));
     }
 }
