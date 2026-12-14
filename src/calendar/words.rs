@@ -135,15 +135,20 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     None
 }
 
-/// "in 10 minutes", "in 2h", "in half an hour", "in 3 days": minutes from now.
-fn find_in(w: &mut Words) -> Option<i64> {
+/// Durations run from now. Calendar days can take their own clock time.
+enum Offset {
+    Minutes(i64),
+    Days(i64),
+}
+
+fn find_in(w: &mut Words) -> Option<Offset> {
     for i in 0..w.low.len().saturating_sub(1) {
         if w.at(i) != "in" {
             continue;
         }
         if w.at(i + 1) == "half" && w.at(i + 2) == "an" && w.at(i + 3) == "hour" {
             w.take(i, 4);
-            return Some(30);
+            return Some(Offset::Minutes(30));
         }
         let (number, unit) = w.at(i + 1).split_at(w.at(i + 1).find(|c: char| !c.is_ascii_digit()).unwrap_or(w.at(i + 1).len()));
         let (n, unit, words) = match (number, unit) {
@@ -161,7 +166,11 @@ fn find_in(w: &mut Words) -> Option<i64> {
         };
         if (1..=MOST_IN).contains(&n) {
             w.take(i, words);
-            return Some(n * each);
+            return Some(if each >= DAY_MIN {
+                Offset::Days(n * (each / DAY_MIN))
+            } else {
+                Offset::Minutes(n * each)
+            });
         }
     }
     None
@@ -234,12 +243,12 @@ pub fn read(text: &str, picked: Day, now: i64) -> Result<(String, i64), Why> {
     let today = Day::from_number(now.div_euclid(DAY_MIN));
     let ahead = find_in(&mut w);
     let at = match ahead {
-        Some(m) if m % DAY_MIN != 0 => now + m,
+        Some(Offset::Minutes(m)) => now + m,
         _ => {
             let time = find_clock(&mut w);
             let named = match ahead {
-                Some(m) => Some((Day::from_number(today.number() + m / DAY_MIN), false)),
-                None => find_day(&mut w, time.map(|t| t.0), today),
+                Some(Offset::Days(d)) => Some((Day::from_number(today.number() + d), false)),
+                _ => find_day(&mut w, time.map(|t| t.0), today),
             };
             when(time.map(|t| t.1), named, picked.max(today), today, now)?
         }
@@ -370,5 +379,13 @@ mod tests {
         for t in ["", "call mum", "call mum today", "call 12 people", "at", "in", "25:00", "13pm", "in 0 minutes", "ß 6", "@"] {
             assert_eq!(read(t, TODAY, now()), Err(Why::NoTime), "{t}");
         }
+    }
+
+    #[test]
+    fn elapsed_hours_do_not_become_a_calendar_day_at_nine() {
+        assert_eq!(got("check in 24 hours"), is("Check", 1, "14:05"));
+        assert_eq!(got("check in 2880 min"), is("Check", 2, "14:05"));
+        assert_eq!(got("check in 1 day"), is("Check", 1, "9:00"));
+        assert_eq!(got("check in 2 weeks at noon"), is("Check", 14, "12:00"));
     }
 }
