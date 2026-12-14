@@ -212,6 +212,7 @@ fn next_date(month: u8, day: u8, today: Day) -> Option<Day> {
 /// Require an adjacent time: "Morgen" and "pazar" can be ordinary nouns too.
 fn local_day(w: &mut Words, lang: Lang, today: Day) -> Option<Day> {
     let names = match lang {
+        Lang::Fr => ["aujourd’hui", "demain", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
         Lang::Es => ["hoy", "mañana", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
         Lang::De => ["heute", "morgen", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"],
         Lang::Tr => ["bugün", "yarın", "pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"],
@@ -226,7 +227,8 @@ fn local_day(w: &mut Words, lang: Lang, today: Day) -> Option<Day> {
             }
             if !name.split_whitespace().enumerate().all(|(j, part)| {
                 let word = w.at(i + j);
-                word == part || (lang == Lang::Tr && (word.replace('i', "ı") == part || word.replace("i\u{307}", "i") == part))
+                word == part || (lang == Lang::Fr && word == "aujourd'hui" && part == "aujourd’hui")
+                    || (lang == Lang::Tr && (word.replace('i', "ı") == part || word.replace("i\u{307}", "i") == part))
             }) {
                 continue;
             }
@@ -506,5 +508,14 @@ mod tests {
         assert_eq!(parse("Clase mañana 15:30"), Ok(("Clase".into(), tomorrow + 930)));
         assert_eq!(parse("16:00 martes Clase"), Ok(("Clase".into(), tomorrow + 960)));
         assert_eq!(parse("Clase hoy 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn fr_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Fr);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Cours demain 15:30"), Ok(("Cours".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 mardi Cours"), Ok(("Cours".into(), tomorrow + 960)));
+        assert_eq!(parse("Cours aujourd’hui 10:00"), Err(Why::Past));
     }
 }
