@@ -235,7 +235,7 @@ fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool
         for (m, d) in [(i, i + 1), (i + 1, i)] {
             let free = !w.used.get(m).is_none_or(|u| *u) && !w.used.get(d).is_none_or(|u| *u);
             if let (true, Some(month), Some(day)) = (free, named(&MONTHS, w.at(m)), day_number(w.at(d))) {
-                let date = next_date(month as u8 + 1, day, today)?;
+                let Some(date) = next_date(month as u8 + 1, day, today) else { continue };
                 w.take(i, 2);
                 return Some((date, false));
             }
@@ -425,5 +425,11 @@ mod tests {
         for (s, n) in [("01", 1), ("2nd", 2), ("3rd", 3), ("11th", 11), ("12th", 12), ("13th", 13), ("21st", 21), ("31st", 31)] {
             assert_eq!(day_number(s), Some(n));
         }
+    }
+
+    #[test]
+    fn an_impossible_date_does_not_hide_the_valid_one_after_it() {
+        assert_eq!(got("review Feb 30 tomorrow 18:00"), is("Review Feb 30", 1, "18:00"));
+        assert_eq!(got("review Feb 30 18:00"), is("Review Feb 30", 0, "18:00"));
     }
 }
