@@ -212,6 +212,7 @@ fn next_date(month: u8, day: u8, today: Day) -> Option<Day> {
 /// Require an adjacent time: "Morgen" and "pazar" can be ordinary nouns too.
 fn local_day(w: &mut Words, lang: Lang, today: Day) -> Option<Day> {
     let names = match lang {
+        Lang::PtBr => ["hoje", "amanhã", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
         Lang::Fr => ["aujourd’hui", "demain", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
         Lang::Es => ["hoy", "mañana", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
         Lang::De => ["heute", "morgen", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"],
@@ -517,5 +518,14 @@ mod tests {
         assert_eq!(parse("Cours demain 15:30"), Ok(("Cours".into(), tomorrow + 930)));
         assert_eq!(parse("16:00 mardi Cours"), Ok(("Cours".into(), tomorrow + 960)));
         assert_eq!(parse("Cours aujourd’hui 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn ptbr_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::PtBr);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Aula amanhã 15:30"), Ok(("Aula".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 terça-feira Aula"), Ok(("Aula".into(), tomorrow + 960)));
+        assert_eq!(parse("Aula hoje 10:00"), Err(Why::Past));
     }
 }
