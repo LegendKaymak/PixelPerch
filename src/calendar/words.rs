@@ -187,8 +187,18 @@ fn named(names: &[&str], s: &str) -> Option<usize> {
 
 /// 1..=31 out of "12", "12th", "3rd".
 fn day_number(s: &str) -> Option<u8> {
-    let digits = ["st", "nd", "rd", "th"].iter().find_map(|e| s.strip_suffix(e)).unwrap_or(s);
-    digits.parse().ok().filter(|d| digits.len() <= 2 && (1..=31).contains(d))
+    let digits = s.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+    if digits.len() > 2 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let day: u8 = digits.parse().ok().filter(|d| (1..=31).contains(d))?;
+    let suffix = match day {
+        1 | 21 | 31 => "st",
+        2 | 22 => "nd",
+        3 | 23 => "rd",
+        _ => "th",
+    };
+    (s == digits || s[digits.len()..] == *suffix).then_some(day)
 }
 
 /// The next `day`.`month` that isn't over.
@@ -405,5 +415,15 @@ mod tests {
         assert_eq!(got("lesson at 4 on Friday"), is("Lesson", 4, "16:00"));
         assert_eq!(got("lesson at 8 Tuesday"), is("Lesson", 1, "8:00"));
         assert_eq!(got("lesson at 8 next Mon"), is("Lesson", 7, "8:00"));
+    }
+
+    #[test]
+    fn a_quantity_next_to_a_month_is_not_always_a_date() {
+        for s in ["+3", "3th", "1nd", "11st", "21th", "0th", "32nd"] {
+            assert_eq!(day_number(s), None, "{s}");
+        }
+        for (s, n) in [("01", 1), ("2nd", 2), ("3rd", 3), ("11th", 11), ("12th", 12), ("13th", 13), ("21st", 21), ("31st", 31)] {
+            assert_eq!(day_number(s), Some(n));
+        }
     }
 }
